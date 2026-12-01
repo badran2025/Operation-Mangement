@@ -14,7 +14,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { PageHeader, Panel } from "@/components/app/blocks";
-import { saveDocument, saveSchedule, transferWorker, updateWorkerInfo } from "../actions";
+import { saveDocument, saveSchedule, saveSupervised, saveWorkerPay, transferWorker, updateWorkerInfo } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -33,13 +33,15 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
   const id = Number((await params).id);
   const { supabase } = await requireAdmin();
   const { t, locale } = await getT();
-  const [{ data: w }, { data: history }, { data: docs }, { data: branches }, { data: jobs }, { data: housings }] = await Promise.all([
+  const [{ data: w }, { data: history }, { data: docs }, { data: branches }, { data: jobs }, { data: housings }, { data: pay }, { data: supervised }] = await Promise.all([
     supabase.from("v_workers_current").select("*").eq("id", id).maybeSingle(),
     supabase.from("worker_assignments").select("id, start_date, end_date, note, branches(name_ar, name_en), job_titles(name_ar, name_en)").eq("worker_id", id).order("start_date", { ascending: false }),
     supabase.from("worker_documents").select("*").eq("worker_id", id),
     supabase.from("branches").select("id, name_ar, name_en, status, cities(name_ar, name_en)").order("city_id").order("sort"),
     supabase.from("job_titles").select("id, name_ar, name_en").order("sort"),
     supabase.from("housings").select("id, name").order("name"),
+    supabase.from("worker_pay").select("salary, iban").eq("worker_id", id).maybeSingle(),
+    supabase.from("operation_branches").select("branch_id").eq("worker_id", id),
   ]);
   if (!w) notFound();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
@@ -81,6 +83,32 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
               <div className="sm:col-span-2"><SubmitButton>{t.worker.saveSchedule}</SubmitButton></div>
             </ActionForm>
           </Panel>
+
+          <Panel title={t.worker.payTitle}>
+            <p className="-mt-1 mb-4 text-sm text-ink-muted">{t.worker.payNote}</p>
+            <ActionForm action={saveWorkerPay.bind(null, id)} className="grid gap-4 sm:grid-cols-2">
+              <Field><FieldLabel htmlFor="pay-salary">{t.worker.salary}</FieldLabel><Input id="pay-salary" name="salary" inputMode="decimal" defaultValue={pay?.salary ?? ""} dir="ltr" /></Field>
+              <Field><FieldLabel htmlFor="pay-iban">{t.worker.iban}</FieldLabel><Input id="pay-iban" name="iban" defaultValue={pay?.iban ?? ""} dir="ltr" className="uppercase" /></Field>
+              <div className="sm:col-span-2"><SubmitButton>{t.common.save}</SubmitButton></div>
+            </ActionForm>
+          </Panel>
+
+          {worker.branch_id === null && (
+            <Panel title={t.worker.superviseTitle}>
+              <p className="-mt-1 mb-4 text-sm text-ink-muted">{t.worker.superviseHint}</p>
+              <ActionForm action={saveSupervised.bind(null, id)} className="flex flex-col gap-4">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {(branches ?? []).filter((b) => b.status !== "closed").map((b) => (
+                    <label key={b.id} className="flex items-center gap-2 rounded-[14px] bg-canvas px-3 py-2 text-sm">
+                      <input type="checkbox" name="branch" value={b.id} defaultChecked={(supervised ?? []).some((x) => x.branch_id === b.id)} className="size-4 accent-primary" />
+                      {pick(locale, b.name_ar, b.name_en)}
+                    </label>
+                  ))}
+                </div>
+                <SubmitButton>{t.common.save}</SubmitButton>
+              </ActionForm>
+            </Panel>
+          )}
 
           <Panel title={t.worker.documents}>
             <div className="flex flex-col gap-2">

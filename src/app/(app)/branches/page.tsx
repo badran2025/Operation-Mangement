@@ -33,6 +33,12 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
     supabase.from("v_branch_downtime").select("branch_id, open_since, open_reason, minutes_month"),
   ]);
   const down = new Map((dts ?? []).map((d) => [d.branch_id, d]));
+  // admin only: who supervises each branch
+  const { data: ops } = isAdmin ? await supabase.from("operation_branches").select("branch_id, workers(full_name, alt_name)") : { data: null };
+  const supervisorOf = new Map<number, string[]>();
+  for (const o of (ops ?? []) as unknown as { branch_id: number; workers: { full_name: string; alt_name: string | null } | null }[]) {
+    if (o.workers) supervisorOf.set(o.branch_id, [...(supervisorOf.get(o.branch_id) ?? []), o.workers.alt_name ?? o.workers.full_name]);
+  }
   const branches = (bData ?? []) as BranchSummary[];
   const cityList = [...new Map(branches.map((b) => [b.city_en, b])).keys()];
   const sp = await searchParams;
@@ -109,6 +115,7 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
                     </div>
                     {(b.stopped || b.status !== "active") && <Badge variant="danger">{b.stopped ? t.dashboard.stopped : B.status[b.status]}</Badge>}
                   </div>
+                  {supervisorOf.has(b.id) && <p className="m-0 truncate text-[13px] text-ink-muted" dir="auto">{B.info.supervisor}: {supervisorOf.get(b.id)!.join(t.common.comma)}</p>}
                   <div className="flex gap-6">
                     <span className="flex items-baseline gap-1.5 text-[13px] text-ink-muted"><span className="num text-[22px] font-semibold text-ink">{n(b.workers_total)}</span>{t.dashboard.workers}</span>
                     <span className="flex items-baseline gap-1.5 text-[13px] text-ink-muted"><span className="num text-[22px] font-semibold text-ink">{n(b.open_tickets)}</span>{t.dashboard.openTickets}</span>

@@ -38,7 +38,7 @@ export function WorkersTable({ t, locale, workers, linkNames, branchName }: {
                     </div>
                   )}
                 </TableCell>
-                {branchName && <TableCell>{b ? <Link href={`/branches/${b.id}`} className="hover:text-primary hover:underline">{b.name}</Link> : "—"}</TableCell>}
+                {branchName && <TableCell>{b ? <Link href={`/branches/${b.id}`} className="hover:text-primary hover:underline">{b.name}</Link> : w.branch_id === null ? <Badge variant="info">{t.workersPage.opsTeam}</Badge> : "—"}</TableCell>}
                 <TableCell>{w.job_title_ar ? pick(locale, w.job_title_ar, w.job_title_en) : <span className="text-warning">{t.branch.notSetWarn}</span>}</TableCell>
                 <TableCell className="whitespace-nowrap">{w.shifts.length ? formatShifts(t, w.shifts) : <span className="text-warning">{t.branch.notSetWarn}</span>}</TableCell>
                 <TableCell>

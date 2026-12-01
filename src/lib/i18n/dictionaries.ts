@@ -48,7 +48,8 @@ const en = {
   worker: {
     status: { active: "Active", on_leave: "On leave", terminated: "Ended" } as Record<string, string>,
     noDayOff: "No day off", basics: "Basic details", schedule: "Shift & day off", transfer: "Transfer / change role",
-    history: "History", documents: "Documents", fullName: "Full name", altName: "Short / roster name", empNo: "Employee no.",
+    history: "History", documents: "Documents", payTitle: "Salary and bank account", salary: "Salary (SAR)", iban: "IBAN", payNote: "Visible to admins only.",
+    superviseTitle: "Branches supervised", superviseHint: "The branches this person is responsible for. They show on each branch page.", noBranchNote: "Operation Team (no branch)", fullName: "Full name", altName: "Short / roster name", empNo: "Employee no.",
     nationality: "Nationality", gender: "Gender", male: "Male", female: "Female", statusLabel: "Status", birthDate: "Date of birth",
     joinedAt: "Joining date", bloodType: "Blood type", emergency: "Emergency contact", housing: "Housing", noHousing: "Not set",
     shoe: "Shoe size", uniform: "Uniform size", shiftStart: "Shift start", shiftEnd: "Shift end",
@@ -66,7 +67,7 @@ const en = {
     hiredNote: "Hired",
   },
   workersPage: {
-    title: "Workers", sub: (n: string, b: string) => `${n} workers in ${b} branches`, search: "Search name or employee no.", allBranches: "All branches", branch: "Branch",
+    title: "Workers", sub: (n: string, b: string) => `${n} workers in ${b} branches`, search: "Search name or employee no.", allBranches: "All branches", branch: "Branch", opsTeam: "Operation Team",
     filters: { all: "Everyone", working: "Working today", off: "Off today", leave: "On leave", incomplete: "Incomplete data", nohousing: "No housing" } as Record<string, string>,
     empty: "No workers match.", showingN: (n: string) => `${n} shown`, missing: "Missing:",
   },
@@ -241,7 +242,7 @@ const en = {
     },
     info: {
       power: "Runs on", powerOpts: { diesel: "Diesel boiler", electric: "Electricity" } as Record<string, string>,
-      edit: "Edit info", save: "Save info", saved: "Info saved", phone: "Phone", address: "Address", map: "Map link", statusLabel: "Status",
+      edit: "Edit info", save: "Save info", saved: "Info saved", phone: "Phone", address: "Address", supervisor: "Responsible supervisor", payroll: "Total salaries", payrollSub: "SAR per month, admins only", map: "Map link", statusLabel: "Status",
       hoursNote: "Note on hours", notes: "Notes", openMap: "Open in maps", code: "Branch code", codeHint: "2 to 5 capital letters or numbers, used in equipment codes (e.g. AQQ). Changing it does not change codes already given.", codeTaken: "Another branch already uses this code", codeBad: "Branch code: 2 to 5 capital letters or numbers", ppmDay: "Deep cleaning & PPM day", ppmTime: "Time", none: "None", hours: "Opening hours",
       open: "Open", h24: "24 hours", closedDay: "Closed", from: "From", to: "To", sameEveryDay: "Copy Sunday to every day",
       badTime: "Check the opening hours: each open day needs a start and an end",
@@ -421,7 +422,8 @@ const ar: Dict = {
   worker: {
     status: { active: "على رأس العمل", on_leave: "في إجازة", terminated: "منتهي" },
     noDayOff: "بدون إجازة", basics: "البيانات الأساسية", schedule: "الدوام والإجازة", transfer: "نقل / تغيير الوظيفة",
-    history: "السجل", documents: "المستندات", fullName: "الاسم الكامل", altName: "اسم مختصر / اسم الجدول", empNo: "الرقم الوظيفي",
+    history: "السجل", documents: "المستندات", payTitle: "الراتب والحساب البنكي", salary: "الراتب (ريال)", iban: "رقم الآيبان (IBAN)", payNote: "ظاهر للأدمن بس.",
+    superviseTitle: "الفروع اللي بيشرف عليها", superviseHint: "الفروع المسؤول عنها. بتظهر في صفحة كل فرع.", noBranchNote: "فريق العمليات (من غير فرع)", fullName: "الاسم الكامل", altName: "اسم مختصر / اسم الجدول", empNo: "الرقم الوظيفي",
     nationality: "الجنسية", gender: "النوع", male: "ذكر", female: "أنثى", statusLabel: "الحالة", birthDate: "تاريخ الميلاد",
     joinedAt: "تاريخ التعيين", bloodType: "فصيلة الدم", emergency: "رقم طوارئ", housing: "السكن", noHousing: "غير محدد",
     shoe: "مقاس الحذاء", uniform: "مقاس اليونيفورم", shiftStart: "بداية الدوام", shiftEnd: "نهاية الدوام",
@@ -439,7 +441,7 @@ const ar: Dict = {
     hiredNote: "تعيين",
   },
   workersPage: {
-    title: "العمال", sub: (n: string, b: string) => `${n} عامل في ${b} فرع`, search: "بحث بالاسم أو الرقم الوظيفي", allBranches: "كل الفروع", branch: "الفرع",
+    title: "العمال", sub: (n: string, b: string) => `${n} عامل في ${b} فرع`, search: "بحث بالاسم أو الرقم الوظيفي", allBranches: "كل الفروع", branch: "الفرع", opsTeam: "فريق العمليات",
     filters: { all: "الكل", working: "شغالين النهارده", off: "إجازة النهارده", leave: "في إجازة", incomplete: "بيانات ناقصة", nohousing: "بدون سكن" },
     empty: "مفيش عمال بالشروط دي.", showingN: (n: string) => `المعروض ${n}`, missing: "الناقص:",
   },
@@ -614,7 +616,7 @@ const ar: Dict = {
     },
     info: {
       power: "بيشتغل بـ", powerOpts: { diesel: "غلاية ديزل", electric: "كهربا" },
-      edit: "تعديل البيانات", save: "حفظ البيانات", saved: "اتحفظت البيانات", phone: "الجوال", address: "العنوان", map: "لينك الخريطة", statusLabel: "الحالة",
+      edit: "تعديل البيانات", save: "حفظ البيانات", saved: "اتحفظت البيانات", phone: "الجوال", address: "العنوان", supervisor: "المشرف المسؤول", payroll: "إجمالي الرواتب", payrollSub: "ريال في الشهر، للأدمن بس", map: "لينك الخريطة", statusLabel: "الحالة",
       hoursNote: "ملاحظة على المواعيد", notes: "ملاحظات", openMap: "افتح على الخريطة", code: "كود الفرع", codeHint: "من 2 لـ 5 حروف إنجليزي كابيتال أو أرقام، بيتحط في أكواد المعدات (مثال: AQQ). تغييره مش بيغيّر الأكواد اللي اتعملت قبل كده.", codeTaken: "فيه فرع تاني بنفس الكود", codeBad: "كود الفرع: من 2 لـ 5 حروف إنجليزي كابيتال أو أرقام", ppmDay: "يوم التنظيف العميق والصيانة الوقائية", ppmTime: "الساعة", none: "مفيش", hours: "ساعات العمل",
       open: "شغال", h24: "24 ساعة", closedDay: "مقفول", from: "من", to: "إلى", sameEveryDay: "نسخ مواعيد الأحد لكل الأيام",
       badTime: "راجع ساعات العمل: كل يوم شغال لازم يكون ليه بداية ونهاية",

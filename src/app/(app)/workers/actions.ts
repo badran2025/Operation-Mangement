@@ -125,3 +125,32 @@ export async function createWorker(_: ActionState, fd: FormData): Promise<Action
   revalidatePath("/");
   redirect(`/workers/${w.id}`);
 }
+
+/** Salary and IBAN (admin only table). */
+export async function saveWorkerPay(workerId: number, _: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const raw = s(fd, "salary").replace(/[^\d.]/g, "");
+  const salary = raw ? Number(raw) : null;
+  if (salary !== null && !Number.isFinite(salary)) return { error: (await getT()).t.worker.salary };
+  const iban = s(fd, "iban").replace(/\s+/g, "").toUpperCase() || null;
+  const { error } = await supabase.from("worker_pay").upsert({ worker_id: workerId, salary, iban }, { onConflict: "worker_id" });
+  if (error) return { error: await friendly(error.message) };
+  revalidatePath(`/workers/${workerId}`);
+  revalidatePath("/branches", "layout");
+  return { ok: (await getT()).t.common.saved };
+}
+
+/** The branches an operation-team member supervises. */
+export async function saveSupervised(workerId: number, _: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const ids = [...new Set(fd.getAll("branch").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))];
+  const del = await supabase.from("operation_branches").delete().eq("worker_id", workerId);
+  if (del.error) return { error: await friendly(del.error.message) };
+  if (ids.length) {
+    const ins = await supabase.from("operation_branches").insert(ids.map((branch_id) => ({ worker_id: workerId, branch_id })));
+    if (ins.error) return { error: await friendly(ins.error.message) };
+  }
+  revalidatePath(`/workers/${workerId}`);
+  revalidatePath("/branches", "layout");
+  return { ok: (await getT()).t.common.saved };
+}

@@ -58,6 +58,14 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
   ]);
   const D = t.branchesTab.downtime;
   if (!branch) notFound();
+  // admin only: the operation-team supervisors of this branch and the total of its salaries
+  const [{ data: sup }, { data: payroll }] = isAdmin
+    ? await Promise.all([
+      supabase.from("operation_branches").select("worker_id, workers(full_name, alt_name)").eq("branch_id", id),
+      supabase.rpc("branch_payroll", { p_branch_id: id }),
+    ])
+    : [{ data: null }, { data: null }];
+  const supervisors = ((sup ?? []) as unknown as { worker_id: number; workers: { full_name: string; alt_name: string | null } | null }[]).filter((x) => x.workers);
   // ended workers are history, not part of the branch any more
   const list = ((workers ?? []) as WorkerRow[]).filter((w) => w.status !== "terminated");
   const openTickets = (tix ?? []) as TicketRow[];
@@ -106,7 +114,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
         </Link>
       )}
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7" aria-label={name}>
+      <section className={cn("grid grid-cols-2 gap-3 md:grid-cols-4", isAdmin ? "xl:grid-cols-8" : "xl:grid-cols-7")} aria-label={name}>
         <Kpi label={t.dashboard.workers} value={n(list.length)} highlight href={`/branches/${id}?s=workers`} />
         <Kpi label={t.dashboard.workingToday} value={n(active.length - offToday)} href={`/branches/${id}?s=workers`} />
         <Kpi label={t.dashboard.openTickets} value={n(openTickets.length)} href={`/branches/${id}?s=maintenance`} />
@@ -114,6 +122,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
         <Kpi label={B.equipment.kpi} value={n(broken)} tone={broken ? "warning" : undefined} href={`/branches/${id}?s=equipment`} />
         <Kpi label={D.kpiMonth} value={dt?.minutes_month ? duration(t, dt.minutes_month) : n(0)} tone={dt?.open_since ? "danger" : dt?.minutes_month ? "warning" : undefined} href={`/branches/${id}?s=maintenance`} />
         <Kpi label={B.card.filesKpi} value={n(fileAlerts)} tone={fileAlerts ? "warning" : undefined} href={`/branches/${id}?s=files`} />
+        {isAdmin && <Kpi label={B.info.payroll} value={payroll === null || payroll === undefined ? "—" : n(Number(payroll))} hint="SAR" />}
       </section>
 
       {(isAdmin || role === "supervisor") && <DieselStrip supabase={supabase} t={t} locale={locale} branchId={id} />}
@@ -145,6 +154,16 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
               <dt className="text-[13px] font-medium text-ink-muted">{t.branch.contact}</dt>
               <dd className="m-0">{branch.phone ? <a href={`tel:${branch.phone}`} dir="ltr" className="text-primary hover:underline">{branch.phone}</a> : "—"}</dd>
             </div>
+            {isAdmin && (
+              <div>
+                <dt className="text-[13px] font-medium text-ink-muted">{B.info.supervisor}</dt>
+                <dd className="m-0">
+                  {supervisors.length === 0 ? "—" : supervisors.map((x, i) => (
+                    <span key={x.worker_id}>{i > 0 && t.common.comma}<Link href={`/workers/${x.worker_id}`} className="text-primary hover:underline" dir="auto">{x.workers!.alt_name ?? x.workers!.full_name}</Link></span>
+                  ))}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-[13px] font-medium text-ink-muted">{B.info.address}</dt>
               <dd className="m-0">

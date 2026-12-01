@@ -33,7 +33,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
     supabase.from("branches").select("id, name_ar, name_en").order("city_id").order("sort"),
   ]);
   const bMap = new Map((branches ?? []).map((b) => [b.id, { id: b.id, name: pick(locale, b.name_ar, b.name_en) }]));
-  const everyone = ((workers ?? []) as WorkerRow[]).filter((w) => !sp.branch || w.branch_id === Number(sp.branch));
+  const everyone = ((workers ?? []) as WorkerRow[]).filter((w) => !sp.branch || (sp.branch === "ops" ? w.branch_id === null : w.branch_id === Number(sp.branch)));
   const is: Record<string, (w: WorkerRow) => boolean> = {
     all: () => true,
     working: (w) => w.status === "active" && !w.off_today,
@@ -51,7 +51,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={W.title} sub={W.sub(n((workers ?? []).length), n(new Set((workers ?? []).map((w) => w.branch_id)).size))}>
+      <PageHeader title={W.title} sub={W.sub(n((workers ?? []).length), n(new Set((workers ?? []).map((w) => w.branch_id).filter((b) => b !== null)).size))}>
         {isAdmin && <Button render={<Link href="/workers/new" />} nativeButton={false}><PlusIcon data-icon="inline-start" />{t.branch.addWorker}</Button>}
       </PageHeader>
 
@@ -70,6 +70,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
             {show !== "all" && <input type="hidden" name="show" value={show} />}
             <NativeSelect name="branch" defaultValue={sp.branch ?? ""} aria-label={W.branch} className="w-full">
               <NativeSelectOption value="">{W.allBranches}</NativeSelectOption>
+              <NativeSelectOption value="ops">{W.opsTeam}</NativeSelectOption>
               {(branches ?? []).map((b) => <NativeSelectOption key={b.id} value={b.id}>{pick(locale, b.name_ar, b.name_en)}</NativeSelectOption>)}
             </NativeSelect>
             <Input name="q" defaultValue={sp.q ?? ""} placeholder={W.search} aria-label={W.search} dir="auto" />
