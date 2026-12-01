@@ -46,7 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <ThemeToggle />
           </div>
         </header>
-        <main id="main" className="mx-auto flex w-full max-w-[1560px] flex-col gap-6 px-4 pb-8 pt-2 md:px-7">{children}</main>
+        <main id="main" className="mx-auto flex w-full max-w-[1800px] flex-col gap-6 px-4 pb-8 pt-2 md:px-7">{children}</main>
       </div>
 
       <BottomNav items={items} overdue={overdue ?? 0} userName={name} signOut={signOut} />

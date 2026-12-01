@@ -108,42 +108,71 @@ function StatusBars({ t, rows, avg, nm, href }: { t: Dict; rows: Agg[]; avg: num
   );
 }
 
-type RowData = { lp1000?: number | null; change?: number | null; liters?: number | null; cost?: number | null; price?: number | null; pieces?: number | null; blanketShare?: number | null; lph?: number | null; deliveries?: number; status?: string; estimated?: boolean; source?: string; days?: number | null };
+type RowData = {
+  lp1000?: number | null; change?: number | null; liters?: number | null; cost?: number | null; price?: number | null; pieces?: number | null; blanketShare?: number | null; lph?: number | null;
+  deliveries?: number; status?: string; estimated?: boolean; source?: string; days?: number | null;
+  city?: string; share?: number | null; perDay?: number | null; perDelivery?: number | null; hours?: number | null;
+};
 export type Row = { key: string; label: string; href?: string; data: RowData; total?: boolean; highlight?: boolean; closed?: boolean };
-/** The diesel columns. */
-export function DieselTable({ t, rows, first }: { t: Dict; rows: Row[]; first: string }) {
-  const C = t.diesel.ov.cols;
+/** The diesel columns. `withCity` adds the city column (lists of several branches). */
+export function DieselTable({ t, rows, first, withCity = false }: { t: Dict; rows: Row[]; first: string; withCity?: boolean }) {
+  const O = t.diesel.ov, C = O.cols;
   const n = (v: number | null | undefined, f = f0) => (v === null || v === undefined ? <span className="text-ink-muted">—</span> : f.format(v));
+  // [label, group start?, tooltip]
+  const cols: { h: string; tip?: string; start?: boolean; end?: boolean }[] = [
+    ...(withCity ? [{ h: C.city }] : []), { h: C.status }, { h: C.lp }, { h: C.change },
+    { h: C.liters, start: true }, { h: C.share, tip: O.tips.share }, { h: C.perDay, tip: O.tips.perDay, end: true },
+    { h: C.deliveries, start: true }, { h: C.perDelivery, tip: O.tips.perDelivery, end: true },
+    { h: C.cost }, { h: C.price }, { h: C.pieces }, { h: C.blankets },
+    { h: C.hours, tip: O.tips.hours, start: true }, { h: C.lph, end: true },
+  ];
+  const lead = (withCity ? 1 : 0) + 3; // columns before the first group
+  const edge = (c: { start?: boolean }) => (c.start ? "border-s border-hairline" : "");
   return (
     <div className="-mx-4 overflow-x-auto md:-mx-5">
       <table className="w-full text-sm whitespace-nowrap">
         <thead>
+          <tr className="text-[12px] text-ink-muted">
+            <th className="sticky start-0 z-[1] bg-surface" />
+            <th colSpan={lead} />
+            <th colSpan={3} className="border-s border-hairline px-2 pb-1 text-center font-semibold text-ink">{O.grpUse}</th>
+            <th colSpan={2} className="border-s border-hairline px-2 pb-1 text-center font-semibold text-ink">{O.grpDeliveries}</th>
+            <th colSpan={4} />
+            <th colSpan={2} className="border-s border-hairline px-2 pb-1 text-center font-semibold text-ink">{O.grpOperation}</th>
+          </tr>
           <tr className="text-[12.5px] text-ink-muted">
-            {[first, C.status, C.lp, C.change, C.liters, C.cost, C.price, C.deliveries, C.pieces, C.blankets, C.lph].map((h, i) => (
-              <th key={h} className={cn("h-10 px-2 font-semibold", i === 0 ? "w-full ps-4 text-start md:ps-5" : i === 1 ? "text-start" : "text-end")}>{h}</th>
+            <th className="sticky start-0 z-[1] h-10 bg-surface ps-4 pe-3 text-start font-semibold md:ps-5">{first}</th>
+            {cols.map((c, i) => (
+              <th key={c.h} title={c.tip} className={cn("h-10 px-2 font-semibold", i < (withCity ? 2 : 1) ? "text-start" : "text-end", edge(c), c.tip && "cursor-help underline decoration-dotted underline-offset-4")}>{c.h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const d = r.data;
+            const bg = r.total ? "bg-canvas" : "bg-surface";
             return (
-              <tr key={r.key} className={cn("border-t border-hairline", r.total && "border-t-2 bg-canvas font-semibold", r.highlight && "bg-surface-tint/60")}>
-                <td className="py-2 ps-4 pe-2 md:ps-5">
+              <tr key={r.key} className={cn("border-t border-hairline", r.total && "border-t-2 font-semibold", r.highlight && "bg-surface-tint/60")}>
+                <td className={cn("sticky start-0 z-[1] py-2 ps-4 pe-3 md:ps-5", bg)}>
                   {r.href ? <Link href={r.href} className="font-semibold text-primary hover:underline">{r.label}</Link> : <span className="font-semibold">{r.label}</span>}
                   {d.estimated && <Badge variant="warning" className="ms-2 h-5 px-1.5 text-[11px]">{t.diesel.perf.estimated}</Badge>}
-                  {d.source === "partial" && <Badge variant="secondary" className="ms-2 h-5 px-1.5 text-[11px]" title={t.diesel.ov.partialHelp(f0.format(d.days ?? 0))}>{t.diesel.ov.partial}</Badge>}
-                  {r.closed && <Badge variant="secondary" className="ms-2 h-5 px-1.5 text-[11px]">{t.diesel.ov.closed}</Badge>}
+                  {d.source === "partial" && <Badge variant="secondary" className="ms-2 h-5 px-1.5 text-[11px]" title={O.partialHelp(f0.format(d.days ?? 0))}>{O.partial}</Badge>}
+                  {r.closed && <Badge variant="secondary" className="ms-2 h-5 px-1.5 text-[11px]">{O.closed}</Badge>}
                 </td>
-                <td className="px-2">{!r.total && !d.estimated && d.status && d.status !== "none" && <StatusBadge status={d.status} label={t.diesel.status[d.status]} title={t.diesel.statusHelp[d.status]} />}</td>
-                <td className="num px-2 text-end text-[15px] font-semibold">{n(d.lp1000)}</td>
-                <td className="px-2 text-end">{d.change === null || d.change === undefined ? <span className="text-ink-muted">—</span> : <Change v={d.change} t={t} />}</td>
-                <td className="num px-2 text-end">{n(d.liters)}</td>
+                {withCity && <td className={cn("px-2 font-normal", r.total && "bg-canvas")}>{d.city ?? ""}</td>}
+                <td className={cn("px-2", r.total && "bg-canvas")}>{!r.total && !d.estimated && d.status && d.status !== "none" && <StatusBadge status={d.status} label={t.diesel.status[d.status]} title={t.diesel.statusHelp[d.status]} />}</td>
+                <td className={cn("num px-2 text-end text-[15px] font-semibold", r.total && "bg-canvas")}>{n(d.lp1000)}</td>
+                <td className={cn("px-2 text-end", r.total && "bg-canvas")}>{d.change === null || d.change === undefined ? <span className="text-ink-muted">—</span> : <Change v={d.change} t={t} />}</td>
+                <td className="num border-s border-hairline px-2 text-end">{n(d.liters)}</td>
+                <td className="num px-2 text-end">{d.share === null || d.share === undefined ? <span className="text-ink-muted">—</span> : `${f1.format(d.share)}%`}</td>
+                <td className="num px-2 text-end">{n(d.perDay)}</td>
+                <td className="num border-s border-hairline px-2 text-end">{d.deliveries ? f0.format(d.deliveries) : <span className="text-ink-muted">—</span>}</td>
+                <td className="num px-2 text-end">{n(d.perDelivery)}</td>
                 <td className="num px-2 text-end">{n(d.cost)}</td>
                 <td className="num px-2 text-end">{n(d.price, f2)}</td>
-                <td className="num px-2 text-end">{d.deliveries ? f0.format(d.deliveries) : <span className="text-ink-muted">—</span>}</td>
                 <td className="num px-2 text-end">{n(d.pieces)}</td>
                 <td className="num px-2 text-end">{d.blanketShare === null || d.blanketShare === undefined ? <span className="text-ink-muted">—</span> : `${f1.format(d.blanketShare)}%`}</td>
+                <td className="num border-s border-hairline px-2 text-end">{n(d.hours)}</td>
                 <td className="num px-2 text-end">{n(d.lph, f1)}</td>
               </tr>
             );
@@ -155,7 +184,7 @@ export function DieselTable({ t, rows, first }: { t: Dict; rows: Row[]; first: s
 }
 
 /** Diesel performance of all branches over the period: four numbers, the alerts, one chart, the table, what is missing. */
-export function Overview({ t, locale, agg, names, query, scope, scopeName, closed }: { t: Dict; locale: Locale; agg: A; period: Period; names: Map<number, string>; query: string; scope?: number[]; scopeName?: string; closed?: Set<number> }) {
+export function Overview({ t, locale, agg, names, cityOf, query, scope, scopeName, closed }: { t: Dict; locale: Locale; agg: A; period: Period; names: Map<number, string>; cityOf: Map<number, string>; query: string; scope?: number[]; scopeName?: string; closed?: Set<number> }) {
   const O = t.diesel.ov;
   const nm = (id: number) => names.get(id) ?? "";
   const href = (id: number) => `/diesel?b=${id}&${query}`;
@@ -174,11 +203,15 @@ export function Overview({ t, locale, agg, names, query, scope, scopeName, close
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Tile label={O.kLp} value={net.lp1000 === null ? "—" : f0.format(net.lp1000)} sub={<Change v={lpChange} t={t} />} />
         <Tile label={O.kLiters} value={net.liters ? `${f0.format(net.liters)} L` : "—"} sub={<Change v={pctOf(net.liters, prev.liters)} t={t} />} />
         <Tile label={O.kPieces} value={net.pieces ? f0.format(net.pieces) : "—"} sub={<Change v={pctOf(net.pieces, prev.pieces)} t={t} />} />
         <Tile label={O.kCost} value={net.cost ? f0.format(net.cost) : "—"} sub={<>SAR · <Change v={costChange} t={t} /></>} />
+        <Tile label={O.kDeliveries} value={net.deliveries ? f0.format(net.deliveries) : "—"} sub={<Change v={pctOf(net.deliveries, prev.deliveries)} t={t} />} />
+        <Tile label={O.kFueled} value={`${f0.format(net.fueled)}`} sub={O.kFueledSub(f0.format(rows.length))} />
+        <Tile label={O.kPerDelivery} value={net.perDelivery === null ? "—" : `${f0.format(net.perDelivery)} L`} sub={<Change v={pctOf(net.perDelivery, prev.perDelivery)} t={t} />} />
+        <Tile label={O.kDaily} value={net.dailyPerBranch === null ? "—" : `${f0.format(net.dailyPerBranch)} L`} sub={net.dailyTotal === null ? undefined : O.dailySub(f0.format(net.dailyTotal))} />
         <Tile label={O.kProblems} value={ok.length ? f0.format(risk + watch) : "—"} tone={risk ? "bad" : undefined} sub={O.problemsSub(String(risk), String(watch))} />
         <Tile label={O.kSaving} value={saveL ? `${f0.format(saveL)} L` : "—"} tone={saveL ? "good" : undefined} sub={saveSAR ? O.savingSub(f0.format(saveSAR)) : undefined} />
       </section>
@@ -190,10 +223,13 @@ export function Overview({ t, locale, agg, names, query, scope, scopeName, close
       </Panel>
 
       <Panel title={O.table}>
-        <DieselTable t={t} first={O.cols.branch}
+        <DieselTable t={t} first={O.cols.branch} withCity
           rows={[
-            ...[...ranked, ...rows.filter((r) => r.lp1000 === null)].map((r) => ({ key: String(r.branchId), label: nm(r.branchId), href: href(r.branchId), data: r, closed: closed?.has(r.branchId) })),
-            ...(net.liters ? [{ key: "total", label: scopeName ? t.diesel.scope.city(scopeName) : O.total, total: true, data: { liters: net.liters, cost: net.cost, price: net.price, pieces: net.pieces || null, lp1000: net.lp1000, lph: net.lph, change: lpChange, deliveries: net.deliveries } }] : []),
+            ...[...ranked, ...rows.filter((r) => r.lp1000 === null)].map((r) => ({
+              key: String(r.branchId), label: nm(r.branchId), href: href(r.branchId), closed: closed?.has(r.branchId),
+              data: { ...r, city: cityOf.get(r.branchId), share: net.liters && r.validLiters ? (r.validLiters / net.liters) * 100 : null, perDay: r.dailyLiters, perDelivery: r.litersPerDelivery },
+            })),
+            ...(net.liters ? [{ key: "total", label: scopeName ? t.diesel.scope.city(scopeName) : O.total, total: true, data: { liters: net.liters, cost: net.cost, price: net.price, pieces: net.pieces || null, lp1000: net.lp1000, lph: net.lph, change: lpChange, deliveries: net.deliveries, share: 100, perDay: net.dailyPerBranch, perDelivery: net.perDelivery, hours: net.hours || null } }] : []),
           ]} />
         {unpriced > 0 && <p className="mt-3 mb-0 rounded-[14px] bg-warning-soft px-4 py-2.5 text-[13px] text-warning">{O.unpriced(String(unpriced))}</p>}
         {left}

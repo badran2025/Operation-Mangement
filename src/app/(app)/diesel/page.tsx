@@ -123,7 +123,7 @@ export default async function DieselPage({ searchParams }: { searchParams: Promi
         ? (agg.rows.has(selBranch.id)
           ? <BranchPerf t={t} locale={locale} perf={perf} agg={agg} period={period} branchId={selBranch.id} names={bName} />
           : <EmptyNote>{D.perf.electric}</EmptyNote>)
-        : <Overview t={t} locale={locale} agg={agg} period={period} names={bName} query={periodQuery}
+        : <Overview t={t} locale={locale} agg={agg} period={period} names={bName} cityOf={new Map(perf.branches.map((b) => [b.id, cityName.get(b.city_id) ?? ""]))} query={periodQuery}
             scope={scopeIds ?? undefined} scopeName={selCity ? cityName.get(selCity) : undefined} closed={closed} />)}
 
       {tab === "tanks" && selBranch && <BranchTanks supabase={supabase} t={t} locale={locale} id={selBranch.id} isAdmin={profile.role === "admin"} from={pFrom} to={pTo} />}

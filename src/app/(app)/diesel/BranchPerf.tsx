@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 import { Lines } from "./Charts";
 import { monthLabel } from "./MonthNav";
 import { Change, DieselTable, f0, howMuch, leftNote, prevLabel, Tile } from "./Overview";
+import { formatDate } from "@/lib/i18n/format";
+
+const f1 = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 import { StatusBadge } from "./StatusBadge";
 import type { aggregate, Period } from "./period";
 import type { Perf } from "./perf";
@@ -15,7 +18,9 @@ export function BranchPerf({ t, locale, perf, agg, period, branchId, names }: {
   t: Dict; locale: Locale; perf: Perf; agg: ReturnType<typeof aggregate>; period: Period; branchId: number; names: Map<number, string>;
 }) {
   const O = t.diesel.ov;
-  const r = agg.at(branchId), net = agg.net;
+  const a = agg.at(branchId), net = agg.net;
+  // this branch's share of the litres of all branches (counted months)
+  const r = { ...a, share: net.liters && a.validLiters ? (a.validLiters / net.liters) * 100 : null };
   // month by month: the period's months, or the last 6 for a single month
   const shown = (period.months.length > 1 ? period.months : perf.months.slice(-6)).filter((m) => perf.has(branchId, m));
   const tableMonths = [...shown].reverse().filter((m) => m === period.to || perf.at(branchId, m).liters !== null || perf.at(branchId, m).pieces);
@@ -23,13 +28,18 @@ export function BranchPerf({ t, locale, perf, agg, period, branchId, names }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label={O.bLp} value={r.lp1000 === null ? "—" : f0.format(r.lp1000)} tone={r.index !== null && r.index > 120 ? "bad" : r.index !== null && r.index < 80 ? "good" : undefined}
           sub={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{r.status !== "none" && <StatusBadge status={r.status} label={t.diesel.status[r.status]} title={t.diesel.statusHelp[r.status]} />}{net.lp1000 ? O.bAvg(f0.format(net.lp1000)) : null}{r.lp1000 !== null && <span>· <Change v={r.change} t={t} /></span>}</span>} />
-        <Tile label={O.kLiters} value={r.liters === null ? "—" : `${f0.format(r.liters)} L`} sub={`${O.cols.deliveries}: ${r.deliveries}`} />
+        <Tile label={O.kLiters} value={r.liters === null ? "—" : `${f0.format(r.liters)} L`} sub={r.share === null ? undefined : `${O.cols.share}: ${f1.format(r.share)}%`} />
         <Tile label={O.kPieces} value={r.pieces ? f0.format(r.pieces) : "—"} />
         <Tile label={O.kPrice} value={r.price === null ? "—" : r.price.toFixed(2)} sub={r.price !== null ? "SAR / L" : undefined} />
         <Tile label={O.bCost} value={r.cost === null ? "—" : f0.format(r.cost)} sub={r.cost !== null ? "SAR" : undefined} />
+        <Tile label={O.kDeliveries} value={r.deliveries ? f0.format(r.deliveries) : "—"} sub={r.lastDelivery ? O.lastDeliveryOn(formatDate(locale, r.lastDelivery)) : undefined} />
+        <Tile label={O.kPerDelivery} value={r.litersPerDelivery === null ? "—" : `${f0.format(r.litersPerDelivery)} L`} />
+        <Tile label={O.kGap} value={r.deliveryGapDays === null ? "—" : f1.format(r.deliveryGapDays)} sub={r.deliveryGapDays === null ? undefined : O.gapSub} />
+        <Tile label={O.kDaily} value={r.dailyLiters === null ? "—" : `${f0.format(r.dailyLiters)} L`} />
+        <Tile label={O.kHours} value={r.hours === null ? "—" : f0.format(r.hours)} sub={O.hoursSub} />
         <Tile label={O.bSaving} value={r.savingL ? `${f0.format(r.savingL)} L` : "—"} tone={r.savingL ? "good" : undefined} sub={r.savingSAR ? `${f0.format(r.savingSAR)} SAR ${O.bSavingSub}` : O.bSavingSub} />
       </section>
 
@@ -45,8 +55,14 @@ export function BranchPerf({ t, locale, perf, agg, period, branchId, names }: {
 
       <Panel title={O.table}>
         <DieselTable t={t} first={O.months} rows={[
-          ...tableMonths.map((m) => ({ key: m, label: monthLabel(locale, m), data: perf.at(branchId, m) })),
-          ...(period.months.length > 1 && r.liters !== null ? [{ key: "total", label: O.branchTotal(names.get(branchId) ?? ""), total: true, data: { ...r, status: undefined } }] : []),
+          ...tableMonths.map((m) => {
+            const x = perf.at(branchId, m), netL = perf.network.get(m)?.liters;
+            return {
+              key: m, label: monthLabel(locale, m),
+              data: { ...x, share: x.valid && !x.estimated && netL && x.liters ? (x.liters / netL) * 100 : null, perDay: x.liters && x.days ? x.liters / x.days : null, perDelivery: x.deliveries && x.delivered !== null ? x.delivered / x.deliveries : null },
+            };
+          }),
+          ...(period.months.length > 1 && r.liters !== null ? [{ key: "total", label: O.branchTotal(names.get(branchId) ?? ""), total: true, data: { ...r, status: undefined, share: r.share, perDay: r.dailyLiters, perDelivery: r.litersPerDelivery } }] : []),
         ]} />
         {leftNote(t, locale, [r])}
       </Panel>

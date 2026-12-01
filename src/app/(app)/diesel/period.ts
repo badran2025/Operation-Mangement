@@ -46,10 +46,16 @@ export type Agg = {
   status: Status; savingL: number | null; savingSAR: number | null; priceVsRegion: number | null;
   deliveries: number; delivered: number | null; deliveredCost: number | null; unpriced: number; estimated: boolean; valid: boolean;
   peers: number[]; peerLp: number | null; validLiters: number; validPieces: number;
+  /** days of the counted months, litres per delivery, litres per day, share of the shown litres, days between deliveries, last delivery */
+  days: number; litersPerDelivery: number | null; dailyLiters: number | null; deliveryGapDays: number | null; lastDelivery: string | null;
   /** months of the period left out of the totals, and why */
   left: { month: string; why: "noPieces" | "partial" | "noLiters" | "estimated" }[];
 };
-export type NetAgg = { liters: number; cost: number; pieces: number; lp1000: number | null; lph: number | null; price: number | null; branches: number; deliveries: number };
+export type NetAgg = {
+  liters: number; cost: number; pieces: number; lp1000: number | null; lph: number | null; price: number | null; branches: number; deliveries: number;
+  /** litres delivered into the tanks, branches that got a delivery, branch-days of the counted months, litres per delivery, litres per branch per day, all branches together per day, hours */
+  delivered: number; fueled: number; days: number; perDelivery: number | null; dailyPerBranch: number | null; dailyTotal: number | null; hours: number;
+};
 
 /**
  * One branch added up over a set of months. Only complete months count in the
@@ -57,16 +63,19 @@ export type NetAgg = { liters: number; cost: number; pieces: number; lp1000: num
  * always gives the litres per 1,000 pieces shown. Deliveries count every month.
  */
 function sumBranch(perf: Perf, id: number, months: string[]) {
-  let vL = 0, vC = 0, cL = 0, vP = 0, bl = 0, blP = 0, hrs = 0, hL = 0, est = 0, deliveries = 0, delivered = 0, dCost = 0, unpriced = 0, hasDel = false, hasDCost = false;
+  let vL = 0, vC = 0, cL = 0, vP = 0, bl = 0, blP = 0, hrs = 0, hL = 0, est = 0, deliveries = 0, delivered = 0, dCost = 0, unpriced = 0, hasDel = false, hasDCost = false, days = 0;
+  let first: string | null = null, last: string | null = null;
   const left: Agg["left"] = [];
   for (const m of months) {
     if (!perf.has(id, m)) continue;
     const x = perf.at(id, m);
     deliveries += x.deliveries; unpriced += x.unpriced;
+    if (x.firstDelivery && (!first || x.firstDelivery < first)) first = x.firstDelivery;
+    if (x.lastDelivery && (!last || x.lastDelivery > last)) last = x.lastDelivery;
     if (x.delivered !== null) { delivered += x.delivered; hasDel = true; }
     if (x.deliveredCost !== null) { dCost += x.deliveredCost; hasDCost = true; }
     if (x.valid && !x.estimated) {
-      vL += x.liters!; vP += x.pieces!;
+      vL += x.liters!; vP += x.pieces!; days += x.days ?? 0;
       if (x.cost !== null) { vC += x.cost; cL += x.liters!; }
       if (x.blankets !== null) { bl += x.blankets; blP += x.pieces!; }
       if (x.hours) { hrs += x.hours; hL += x.liters!; }
@@ -75,7 +84,7 @@ function sumBranch(perf: Perf, id: number, months: string[]) {
       left.push({ month: m, why: x.estimated ? "estimated" : x.source === "partial" ? "partial" : x.liters === null ? "noLiters" : "noPieces" });
     }
   }
-  return { vL, vC, cL, vP, bl, blP, hrs, hL, estimated: est > 0 && vL === 0, deliveries, delivered: hasDel ? delivered : null, deliveredCost: hasDCost ? dCost : null, unpriced, left };
+  return { vL, vC, cL, vP, bl, blP, hrs, hL, days, first, last, estimated: est > 0 && vL === 0, deliveries, delivered: hasDel ? delivered : null, deliveredCost: hasDCost ? dCost : null, unpriced, left };
 }
 
 /** Every diesel branch over the period, compared with the network, its city, similar branches and the period before. */
@@ -86,7 +95,14 @@ export function aggregate(perf: Perf, period: Period) {
     const xs = ids.map((id) => m.get(id)!).filter(Boolean);
     const sum = (f: (x: ReturnType<typeof sumBranch>) => number) => xs.reduce((s, x) => s + f(x), 0);
     const liters = sum((x) => x.vL), pieces = sum((x) => x.vP), cost = sum((x) => x.vC), cL = sum((x) => x.cL), hrs = sum((x) => x.hrs);
-    return { liters, cost, pieces, lp1000: per1000(liters, pieces), lph: hrs ? sum((x) => x.hL) / hrs : null, price: cL ? cost / cL : null, branches: xs.filter((x) => x.vP > 0).length, deliveries: sum((x) => x.deliveries) };
+    const delivered = sum((x) => x.delivered ?? 0), deliveries = sum((x) => x.deliveries), days = sum((x) => x.days);
+    // all branches together per day = each branch's litres over its own days, added up
+    const dailyTotal = xs.some((x) => x.days > 0) ? xs.reduce((s, x) => s + (x.days ? x.vL / x.days : 0), 0) : null;
+    return {
+      liters, cost, pieces, lp1000: per1000(liters, pieces), lph: hrs ? sum((x) => x.hL) / hrs : null, price: cL ? cost / cL : null,
+      branches: xs.filter((x) => x.vP > 0).length, deliveries, delivered, fueled: xs.filter((x) => x.deliveries > 0).length, days,
+      perDelivery: deliveries ? delivered / deliveries : null, dailyPerBranch: days ? liters / days : null, dailyTotal, hours: hrs,
+    };
   };
   const ids = perf.branches.map((b) => b.id);
   const net = netOf(cur, ids), prevNet = netOf(before, ids);
@@ -113,6 +129,8 @@ export function aggregate(perf: Perf, period: Period) {
       savingL, savingSAR: savingL !== null && price !== null ? savingL * price : null, priceVsRegion,
       deliveries: x.deliveries, delivered: x.delivered, deliveredCost: x.deliveredCost, unpriced: x.unpriced, estimated: x.estimated, valid: lp !== null,
       peers: [], peerLp: null, validLiters: x.vL, validPieces: x.vP, left: x.left,
+      days: x.days, litersPerDelivery: x.deliveries && x.delivered !== null ? x.delivered / x.deliveries : null, dailyLiters: x.days ? x.vL / x.days : null,
+      deliveryGapDays: x.deliveries > 1 && x.first && x.last ? (Date.parse(x.last) - Date.parse(x.first)) / 86400000 / (x.deliveries - 1) : null, lastDelivery: x.last,
     });
   }
   // similar branches: pieces within 25% over the same period

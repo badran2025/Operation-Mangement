@@ -29,6 +29,8 @@ export type BranchMonth = {
   days: number | null; hours: number | null; lph: number | null;
   /** deliveries made this month: litres in the tanks, what they cost, how many, how many with no price */
   delivered: number | null; deliveredCost: number | null; deliveries: number; unpriced: number;
+  /** dates of the first and last delivery of the month (YYYY-MM-DD) */
+  firstDelivery: string | null; lastDelivery: string | null;
   /** complete litres and pieces: counts in totals and comparisons */
   valid: boolean; lp1000: number | null; blanketShare: number | null;
   index: number | null; priceVsRegion: number | null; change: number | null; status: Status;
@@ -119,6 +121,7 @@ export async function loadPerformance(supabase: SupabaseClient, month: string, h
         liters, cost, price: liters && cost !== null ? cost / liters : null, pieces, blankets,
         days: span ? (span[1] - span[0]) / DAY : null, hours: hrs, lph: liters && hrs ? liters / hrs : null,
         delivered, deliveredCost, deliveries: monthRefs.length, unpriced: monthRefs.length - withPrice.length,
+        firstDelivery: monthRefs[0]?.refuel_date ?? null, lastDelivery: monthRefs.at(-1)?.refuel_date ?? null,
         valid, lp1000: valid ? per1000(liters, pieces) : null, blanketShare: pieces && blankets !== null ? (blankets / pieces) * 100 : null,
         index: null, priceVsRegion: null, change: null, status: "none", savingL: null, savingSAR: null, hasTanks: tanksOf.has(b.id),
       };
